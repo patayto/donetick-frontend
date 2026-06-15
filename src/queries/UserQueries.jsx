@@ -3,6 +3,7 @@ import {
   GetAllCircleMembers,
   GetAllUsers,
   GetChildUsers,
+  GetCircleRewards,
   GetDeviceTokens,
   GetUserProfile,
 } from '../utils/Fetcher'
@@ -113,6 +114,22 @@ export const useDeviceTokens = () => {
     isLoading,
     refetch: () => queryClient.invalidateQueries(['deviceTokens']),
   }
+}
+
+export const useCircleRewards = circleID => {
+  const queryClient = useQueryClient()
+
+  const { data, error, isLoading } = useQuery({
+    queryKey: ['circleRewards', circleID],
+    queryFn: () => GetCircleRewards(circleID),
+    enabled: !!circleID,
+  })
+
+  const handleRefetch = () => {
+    queryClient.invalidateQueries(['circleRewards', circleID])
+  }
+
+  return { data, error, isLoading, handleRefetch }
 }
 
 export const useChildUsers = () => {

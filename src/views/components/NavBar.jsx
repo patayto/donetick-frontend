@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import {
   Archive,
   ArrowBack,
+  CardGiftcard,
   FilterAlt,
   FolderOpen,
   History,
@@ -46,7 +47,7 @@ const NavBar = () => {
 
   const navigate = useNavigate()
   const [drawerOpen, setDrawerOpen] = useState(false)
-  
+
   const links = [
     {
       to: '/chores',
@@ -87,6 +88,11 @@ const NavBar = () => {
       to: 'points',
       label: t('navigation.points'),
       icon: <Toll />,
+    },
+    {
+      to: 'rewards',
+      label: t('navigation.rewards'),
+      icon: <CardGiftcard />,
     },
     {
       to: '/settings',
@@ -142,7 +148,9 @@ const NavBar = () => {
           }
         }}
         title={
-          searchParams.get('from') === 'calendar' ? t('backToCalendar') : t('back')
+          searchParams.get('from') === 'calendar'
+            ? t('backToCalendar')
+            : t('back')
         }
       >
         <ArrowBack />
