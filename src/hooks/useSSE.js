@@ -205,6 +205,88 @@ export const useSSE = () => {
 
             break
 
+          case 'project.created': {
+            const newProject = eventData.data.project
+
+            queryClient.setQueryData(['projects'], oldProjects => {
+              if (!oldProjects) {
+                return [newProject]
+              }
+              return [...oldProjects, newProject]
+            })
+            break
+          }
+
+          case 'project.updated':
+          case 'project.completed': {
+            const updatedProject = eventData.data.project
+
+            if (
+              eventData.type === 'project.completed' &&
+              eventData?.data?.user?.id !== userProfile?.id
+            ) {
+              showNotification({
+                type: 'info',
+                title: `Project ${eventData.type.replace('project.', '')}`,
+                message: `${eventData.data.user.displayName} ${eventData.type.replace('project.', '')} "${updatedProject.name}"`,
+                duration: 5000,
+              })
+            }
+
+            // Update projects list cache, merging to preserve fields (e.g.
+            // progress) not present on the event payload
+            queryClient.setQueryData(['projects'], oldProjects => {
+              if (!oldProjects) return oldProjects
+              return oldProjects.map(project =>
+                project.id === updatedProject.id
+                  ? { ...project, ...updatedProject }
+                  : project,
+              )
+            })
+
+            // Update individual project cache
+            queryClient.setQueryData(
+              ['projects', updatedProject.id],
+              oldProject => ({ ...oldProject, ...updatedProject }),
+            )
+
+            break
+          }
+
+          case 'project.deleted': {
+            const deletedProjectId = eventData.data.projectId
+
+            queryClient.setQueryData(['projects'], oldProjects => {
+              if (!oldProjects) return oldProjects
+              return oldProjects.filter(
+                project => project.id !== deletedProjectId,
+              )
+            })
+
+            // selectedProject is stored as a JSON-serialized project object
+            // (see useProjectFilter), so parse before comparing ids
+            try {
+              const savedSelectedProject =
+                localStorage.getItem('selectedProject')
+              const selectedProject = savedSelectedProject
+                ? JSON.parse(savedSelectedProject)
+                : null
+              if (
+                selectedProject &&
+                String(selectedProject.id) === String(deletedProjectId)
+              ) {
+                localStorage.removeItem('selectedProject')
+              }
+            } catch (err) {
+              console.error(
+                'Failed to parse selectedProject from storage:',
+                err,
+              )
+            }
+
+            break
+          }
+
           case 'subtask.updated':
           case 'subtask.completed':
             queryClient.setQueryData(

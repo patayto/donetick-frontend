@@ -1,8 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  ArchiveProject,
+  CompleteProject,
   CreateProject,
   DeleteProject,
+  GetProjectById,
   GetProjects,
+  UnArchiveProject,
   UpdateProject,
 } from '../../utils/Fetcher'
 import { offlineDB } from '../../utils/OfflineDB'
@@ -98,10 +102,13 @@ export const useUpdateProject = () => {
       }
     },
     onSuccess: updatedProject => {
-      // Update the projects cache
+      // Update the projects cache, preserving fields (e.g. progress) not
+      // present on the mutation response
       queryClient.setQueryData(['projects'], (oldProjects = []) => {
         return oldProjects.map(project =>
-          project.id === updatedProject.id ? updatedProject : project,
+          project.id === updatedProject.id
+            ? { ...project, ...updatedProject }
+            : project,
         )
       })
 
@@ -152,36 +159,133 @@ export const useDeleteProject = () => {
   })
 }
 
+const buildDefaultProject = () => ({
+  id: 'default',
+  name: 'Default Project',
+  description: 'Your default project workspace',
+  color: '#1976d2',
+  created_by: 'system',
+  created_at: new Date().toISOString(),
+})
+
 // Hook to get a specific project by ID
 export const useProject = projectId => {
+  const isDefault = projectId === 'default'
+
   return useQuery({
     queryKey: ['projects', projectId],
     queryFn: async () => {
       try {
-        const response = await GetProjects()
+        const response = await GetProjectById(projectId)
         if (response.ok) {
           const data = await response.json()
-          const projects = data.res || data
-          return projects.find(project => project.id === projectId)
+          const project = data.res || data
+          offlineDB.saveKV('project:' + projectId, project)
+          return project
         }
         throw new Error('Failed to fetch project')
       } catch (error) {
         console.error('Error fetching project:', error)
-        if (projectId === 'default') {
-          return {
-            id: 'default',
-            name: 'Default Project',
-            description: 'Your default project workspace',
-            color: '#1976d2',
-            created_by: 'system',
-            created_at: new Date().toISOString(),
-          }
-        }
+        const cached = await offlineDB.getKV('project:' + projectId)
+        if (cached) return cached
         return null
       }
     },
-    enabled: !!projectId,
+    // The 'default' project is virtual (not a real backend record), so never
+    // hit the API for it - just seed the query with the synthesized object.
+    initialData: isDefault ? buildDefaultProject : undefined,
+    enabled: !!projectId && !isDefault,
     staleTime: 5 * 60 * 1000,
     cacheTime: 10 * 60 * 1000,
+  })
+}
+
+// Mutation hook for completing a project
+export const useCompleteProject = () => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async projectId => {
+      const response = await CompleteProject(projectId)
+      if (!response.ok) {
+        throw new Error('Failed to complete project')
+      }
+      const data = await response.json()
+      return data.res || data
+    },
+    onSuccess: (updatedProject, projectId) => {
+      queryClient.setQueryData(['projects'], (oldProjects = []) =>
+        oldProjects.map(project =>
+          project.id === updatedProject.id
+            ? { ...project, ...updatedProject }
+            : project,
+        ),
+      )
+      queryClient.setQueryData(['projects', projectId], oldProject => ({
+        ...oldProject,
+        ...updatedProject,
+      }))
+      queryClient.invalidateQueries(['projects'])
+    },
+  })
+}
+
+// Mutation hook for archiving a project
+export const useArchiveProject = () => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async projectId => {
+      const response = await ArchiveProject(projectId)
+      if (!response.ok) {
+        throw new Error('Failed to archive project')
+      }
+      const data = await response.json()
+      return data.res || data
+    },
+    onSuccess: (updatedProject, projectId) => {
+      queryClient.setQueryData(['projects'], (oldProjects = []) =>
+        oldProjects.map(project =>
+          project.id === updatedProject.id
+            ? { ...project, ...updatedProject }
+            : project,
+        ),
+      )
+      queryClient.setQueryData(['projects', projectId], oldProject => ({
+        ...oldProject,
+        ...updatedProject,
+      }))
+      queryClient.invalidateQueries(['projects'])
+    },
+  })
+}
+
+// Mutation hook for unarchiving a project
+export const useUnArchiveProject = () => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async projectId => {
+      const response = await UnArchiveProject(projectId)
+      if (!response.ok) {
+        throw new Error('Failed to unarchive project')
+      }
+      const data = await response.json()
+      return data.res || data
+    },
+    onSuccess: (updatedProject, projectId) => {
+      queryClient.setQueryData(['projects'], (oldProjects = []) =>
+        oldProjects.map(project =>
+          project.id === updatedProject.id
+            ? { ...project, ...updatedProject }
+            : project,
+        ),
+      )
+      queryClient.setQueryData(['projects', projectId], oldProject => ({
+        ...oldProject,
+        ...updatedProject,
+      }))
+      queryClient.invalidateQueries(['projects'])
+    },
   })
 }

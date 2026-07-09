@@ -889,6 +889,27 @@ const DeleteProject = id => {
   })
 }
 
+const CompleteProject = id => {
+  return Fetch(`/projects/${id}/complete`, {
+    method: 'PUT',
+    headers: HEADERS(),
+  })
+}
+
+const ArchiveProject = id => {
+  return Fetch(`/projects/${id}/archive`, {
+    method: 'PUT',
+    headers: HEADERS(),
+  })
+}
+
+const UnArchiveProject = id => {
+  return Fetch(`/projects/${id}/unarchive`, {
+    method: 'PUT',
+    headers: HEADERS(),
+  })
+}
+
 // Filter-related API functions
 const GetFilters = () => {
   return Fetch(`/filters`, {
@@ -962,10 +983,12 @@ export {
   UploadChoreAttachment,
   ApproveChore,
   ArchiveChore,
+  ArchiveProject,
   CancelSubscription,
   ChangePassword,
   CheckUserDeletion,
   ClearChoreTimer,
+  CompleteProject,
   CompleteSubTask,
   ConfirmMFA,
   CreateBackup,
@@ -1044,6 +1067,7 @@ export {
   ToggleFilterPin,
   TrackFilterUsage,
   UnArchiveChore,
+  UnArchiveProject,
   UndoChoreAction,
   UnregisterDeviceToken,
   UpdateChildPassword,
