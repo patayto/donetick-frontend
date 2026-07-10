@@ -35,7 +35,11 @@ const ProjectSelector = ({
   const menuRef = useRef(null)
   const buttonRef = useRef(null)
 
-  const defaultProjects = projects
+  // Hide archived projects, but keep the currently selected one visible even
+  // if it's archived so editing an old task doesn't lose its value.
+  const defaultProjects = projects.filter(
+    p => p.status !== 2 || p.name === selectedProject,
+  )
 
   // Check if selected project still exists, if not fallback to default
   const selectedProjectExists = defaultProjects.some(

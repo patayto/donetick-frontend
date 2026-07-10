@@ -1,27 +1,36 @@
+import { Add, HorizontalRule } from '@mui/icons-material'
 import {
   Avatar,
   Box,
   Button,
+  Checkbox,
+  Chip,
   FormControl,
+  FormHelperText,
   FormLabel,
   Input,
+  MenuItem,
   Option,
   Select,
   Stack,
   Textarea,
   Typography,
 } from '@mui/joy'
+import moment from 'moment'
 import { useEffect, useState } from 'react'
 import { useResponsiveModal } from '../../../hooks/useResponsiveModal'
 import PROJECT_COLORS, {
   getTextColorFromBackgroundColor,
 } from '../../../utils/Colors'
+import Priorities from '../../../utils/Priorities'
 import PROJECT_ICONS, { getIconComponent } from '../../../utils/ProjectIcons'
+import { useLabels } from '../../Labels/LabelQueries'
 import {
   useCreateProject,
   useUpdateProject,
 } from '../../Projects/ProjectQueries'
 import IconPickerModal from './IconPickerModal'
+import LabelModal from './LabelModal'
 
 const ProjectModal = ({ isOpen, onClose, onSave, project }) => {
   const { ResponsiveModal } = useResponsiveModal()
@@ -29,11 +38,26 @@ const ProjectModal = ({ isOpen, onClose, onSave, project }) => {
   const [projectDescription, setProjectDescription] = useState('')
   const [projectColor, setProjectColor] = useState(PROJECT_COLORS[0].value)
   const [projectIcon, setProjectIcon] = useState(PROJECT_ICONS[0].value)
+  const [dueDate, setDueDate] = useState(null)
+  const [dueDateOnly, setDueDateOnly] = useState(null)
+  const [priority, setPriority] = useState(0)
+  const [points, setPoints] = useState('')
+  const [projectLabels, setProjectLabels] = useState([])
   const [error, setError] = useState('')
   const [isIconPickerOpen, setIsIconPickerOpen] = useState(false)
+  const [addLabelModalOpen, setAddLabelModalOpen] = useState(false)
 
   const createProjectMutation = useCreateProject()
   const updateProjectMutation = useUpdateProject()
+
+  const { data: userLabelsRaw } = useLabels()
+  const [userLabels, setUserLabels] = useState([])
+
+  useEffect(() => {
+    if (userLabelsRaw) {
+      setUserLabels(userLabelsRaw)
+    }
+  }, [userLabelsRaw])
 
   // Initialize form when modal opens or project changes
   useEffect(() => {
@@ -44,16 +68,42 @@ const ProjectModal = ({ isOpen, onClose, onSave, project }) => {
         setProjectDescription(project.description || '')
         setProjectColor(project.color || PROJECT_COLORS[0].value)
         setProjectIcon(project.icon || PROJECT_ICONS[0].value)
+        if (project.dueDate) {
+          const dueDateMoment = moment(project.dueDate)
+          setDueDateOnly(dueDateMoment.format('YYYY-MM-DD'))
+          setDueDate(dueDateMoment.format('YYYY-MM-DDTHH:mm:ss'))
+        } else {
+          setDueDateOnly(null)
+          setDueDate(null)
+        }
+        setPriority(project.priority || 0)
+        setPoints(project.points > 0 ? String(project.points) : '')
+        setProjectLabels(project.labelsV2 || [])
       } else {
         // Creating new project
         setProjectName('')
         setProjectDescription('')
         setProjectColor(PROJECT_COLORS[0].value)
         setProjectIcon(PROJECT_ICONS[0].value)
+        setDueDateOnly(null)
+        setDueDate(null)
+        setPriority(0)
+        setPoints('')
+        setProjectLabels([])
       }
       setError('')
     }
   }, [isOpen, project])
+
+  const handleDueDateChange = e => {
+    const dateValue = e.target.value // YYYY-MM-DD format
+    setDueDateOnly(dateValue)
+    setDueDate(
+      dateValue
+        ? moment(dateValue).endOf('day').format('YYYY-MM-DDTHH:mm:ss')
+        : null,
+    )
+  }
 
   const handleSubmit = e => {
     e.preventDefault()
@@ -70,6 +120,10 @@ const ProjectModal = ({ isOpen, onClose, onSave, project }) => {
       description: projectDescription.trim(),
       color: projectColor,
       icon: projectIcon,
+      dueDate: dueDate ? new Date(dueDate).toISOString() : null,
+      priority: priority,
+      points: Number(points) > 0 ? Number(points) : null,
+      labelsV2: projectLabels.map(l => ({ id: l.id })),
     }
 
     if (project) {
@@ -258,6 +312,158 @@ const ProjectModal = ({ isOpen, onClose, onSave, project }) => {
             </Select>
           </FormControl>
 
+          {/* Due Date */}
+          <FormControl>
+            <FormLabel>Due Date</FormLabel>
+            <Checkbox
+              checked={dueDate !== null}
+              onChange={e => {
+                if (e.target.checked) {
+                  const today = moment().format('YYYY-MM-DD')
+                  setDueDateOnly(today)
+                  setDueDate(
+                    moment(today).endOf('day').format('YYYY-MM-DDTHH:mm:ss'),
+                  )
+                } else {
+                  setDueDateOnly(null)
+                  setDueDate(null)
+                }
+              }}
+              overlay
+              label='Give this project a due date'
+              disabled={isSubmitting}
+            />
+            {dueDate && (
+              <Input
+                type='date'
+                value={dueDateOnly || ''}
+                onChange={handleDueDateChange}
+                disabled={isSubmitting}
+                sx={{ mt: 1 }}
+              />
+            )}
+          </FormControl>
+
+          {/* Priority */}
+          <FormControl>
+            <FormLabel>Priority</FormLabel>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+              {Priorities.map(priorityItem => (
+                <Chip
+                  key={priorityItem.value}
+                  variant={
+                    priority === priorityItem.value ? 'solid' : 'outlined'
+                  }
+                  color={
+                    priority === priorityItem.value
+                      ? priorityItem.color || 'primary'
+                      : 'neutral'
+                  }
+                  size='lg'
+                  onClick={() =>
+                    !isSubmitting && setPriority(priorityItem.value)
+                  }
+                  startDecorator={priorityItem.icon}
+                >
+                  {priorityItem.name}
+                </Chip>
+              ))}
+              <Chip
+                variant={priority === 0 ? 'solid' : 'outlined'}
+                color='neutral'
+                size='lg'
+                onClick={() => !isSubmitting && setPriority(0)}
+                startDecorator={<HorizontalRule />}
+              >
+                No Priority
+              </Chip>
+            </Box>
+          </FormControl>
+
+          {/* Bonus Points */}
+          <FormControl>
+            <FormLabel>Bonus points</FormLabel>
+            <Input
+              type='number'
+              value={points}
+              onChange={e => setPoints(e.target.value)}
+              placeholder='Optional'
+              slotProps={{ input: { min: 0 } }}
+              sx={{ maxWidth: 150 }}
+              disabled={isSubmitting}
+            />
+            <FormHelperText>
+              Awarded when the project is completed
+            </FormHelperText>
+          </FormControl>
+
+          {/* Labels */}
+          <FormControl>
+            <FormLabel>Labels</FormLabel>
+            <Select
+              multiple
+              onChange={(event, newValue) => {
+                setProjectLabels(
+                  userLabels.filter(l => newValue.indexOf(l.name) > -1),
+                )
+              }}
+              value={projectLabels?.map(l => l.name)}
+              renderValue={() => (
+                <Box sx={{ display: 'flex', gap: '0.25rem' }}>
+                  {projectLabels.map(selectedOption => (
+                    <Chip
+                      variant='soft'
+                      color='primary'
+                      key={selectedOption.id}
+                      size='lg'
+                      sx={{
+                        background: selectedOption.color,
+                        color: getTextColorFromBackgroundColor(
+                          selectedOption.color,
+                        ),
+                      }}
+                    >
+                      {selectedOption.name}
+                    </Chip>
+                  ))}
+                </Box>
+              )}
+              disabled={isSubmitting}
+              slotProps={{
+                listbox: {
+                  sx: {
+                    width: '100%',
+                  },
+                },
+              }}
+            >
+              {userLabels &&
+                userLabels.map(label => (
+                  <Option key={label.id + label.name} value={label.name}>
+                    <div
+                      style={{
+                        width: '20 px',
+                        height: '20 px',
+                        borderRadius: '50%',
+                        background: label.color,
+                      }}
+                    />
+                    {label.name}
+                  </Option>
+                ))}
+              <MenuItem
+                key={'addNewLabel'}
+                value={' New Label'}
+                onClick={() => {
+                  setAddLabelModalOpen(true)
+                }}
+              >
+                <Add />
+                Add New Label
+              </MenuItem>
+            </Select>
+          </FormControl>
+
           {/* Error Message */}
           {error && (
             <Typography color='danger' level='body-sm'>
@@ -273,6 +479,12 @@ const ProjectModal = ({ isOpen, onClose, onSave, project }) => {
         currentIcon={projectIcon}
         projectColor={projectColor}
       />
+      {addLabelModalOpen && (
+        <LabelModal
+          isOpen={addLabelModalOpen}
+          onClose={() => setAddLabelModalOpen(false)}
+        />
+      )}
     </ResponsiveModal>
   )
 }

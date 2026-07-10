@@ -7,9 +7,11 @@ import {
   CircularProgress,
   Container,
   IconButton,
+  LinearProgress,
   Stack,
   Typography,
 } from '@mui/joy'
+import moment from 'moment'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ProjectModal from '../Modals/Inputs/ProjectModal'
@@ -43,7 +45,19 @@ const ProjectCardContent = ({
   // Check if current user owns this project
   const isOwnedByCurrentUser = project.created_by === currentUserId
   const isDefaultProject = project.id === 'default'
-  const taskCount = taskCounts[project.id] || 0
+  const progress = project.progress
+  const totalTasks = isDefaultProject
+    ? taskCounts[project.id] || 0
+    : progress?.totalTasks || 0
+  const completedTasks = isDefaultProject ? 0 : progress?.completedTasks || 0
+  const taskCount = totalTasks
+  const progressPercent =
+    totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0
+  const isOverdue =
+    !isDefaultProject &&
+    project.dueDate &&
+    project.status === 0 &&
+    moment(project.dueDate).isBefore(moment())
 
   return (
     <Box
@@ -196,7 +210,68 @@ const ProjectCardContent = ({
               Shared
             </Chip>
           )}
+
+          {!isDefaultProject && project.status === 1 && (
+            <Chip
+              size='sm'
+              variant='soft'
+              color='success'
+              sx={{ fontSize: 9, height: 16, px: 0.5, fontWeight: 'md' }}
+            >
+              Completed
+            </Chip>
+          )}
+
+          {!isDefaultProject && project.status === 2 && (
+            <Chip
+              size='sm'
+              variant='soft'
+              color='neutral'
+              sx={{ fontSize: 9, height: 16, px: 0.5, fontWeight: 'md' }}
+            >
+              Archived
+            </Chip>
+          )}
+
+          {!isDefaultProject && project.dueDate && (
+            <Chip
+              size='sm'
+              variant='soft'
+              color={isOverdue ? 'danger' : 'neutral'}
+              sx={{ fontSize: 9, height: 16, px: 0.5, fontWeight: 'md' }}
+            >
+              {moment(project.dueDate).format('MMM D')}
+            </Chip>
+          )}
+
+          {!isDefaultProject &&
+            project.labelsV2?.map(label => (
+              <Chip
+                key={label.id}
+                size='sm'
+                variant='soft'
+                sx={{
+                  fontSize: 9,
+                  height: 16,
+                  px: 0.5,
+                  fontWeight: 'md',
+                  bgcolor: label.color,
+                  color: getTextColorFromBackgroundColor(label.color),
+                }}
+              >
+                {label.name}
+              </Chip>
+            ))}
         </Box>
+
+        {!isDefaultProject && (
+          <LinearProgress
+            determinate
+            value={progressPercent}
+            size='sm'
+            sx={{ mt: 0.75, '--LinearProgress-thickness': '4px' }}
+          />
+        )}
       </Box>
       <Box>
         {onToggleActions && (
@@ -283,11 +358,14 @@ const ProjectView = () => {
   }
 
   const handleCardClick = project => {
-    // Always navigate to MyChores with project filter when clicking on the card
-    // For default project, use 'default', for others use project ID
-    const projectIdentifier = project.id === 'default' ? 'default' : project.id
     setSelectedProjectWithCache(project)
-    navigate(`/chores?project=${encodeURIComponent(projectIdentifier)}`)
+    if (project.id === 'default') {
+      // Virtual default project: navigate to MyChores filtered view
+      navigate(`/chores?project=default`)
+      return
+    }
+    // Real projects: navigate to the project detail view
+    navigate(`/projects/${project.id}`)
   }
 
   useEffect(() => {
@@ -296,13 +374,12 @@ const ProjectView = () => {
     }
   }, [projects])
 
-  // Calculate real task counts from chores data
+  // Calculate task count for the virtual 'default' project (chores with no
+  // projectId). Real projects use the backend-provided `progress` field.
   useEffect(() => {
     if (chores && chores.res) {
       const choresList = chores.res
-      const realCounts = {}
 
-      // First, count tasks for the default project (tasks without a projectId)
       const defaultProjectCount = choresList.filter(chore => {
         const choreProjectId = chore.projectId || chore.project_id
         return (
@@ -312,21 +389,10 @@ const ProjectView = () => {
           choreProjectId === null
         )
       }).length
-      realCounts['default'] = defaultProjectCount
 
-      // Then count tasks for each user project
-      userProjects.forEach(project => {
-        const choreCount = choresList.filter(chore => {
-          const choreProjectId = chore.projectId || chore.project_id
-          return choreProjectId === project.id
-        }).length
-
-        realCounts[project.id] = choreCount
-      })
-
-      setTaskCounts(realCounts)
+      setTaskCounts({ default: defaultProjectCount })
     }
-  }, [chores, userProjects])
+  }, [chores])
 
   if (isProjectsLoading) {
     return (

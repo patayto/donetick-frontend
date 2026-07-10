@@ -156,6 +156,13 @@ const ChoreEdit = () => {
     selectedProject ? selectedProject.id : 'default',
   )
 
+  // Hide archived projects from the picker, but keep the currently selected
+  // one visible even if it's archived so editing an old task doesn't lose
+  // its value.
+  const visibleProjects = projects.filter(
+    p => p.status !== 2 || p.id === projectId,
+  )
+
   const updateChoreMutation = useUpdateChore()
   const createChoreMutation = useCreateChore()
   const archiveChore = useArchiveChore()
@@ -784,7 +791,7 @@ const ChoreEdit = () => {
         </Box>
 
         {/* Project Selection - Show only if there are multiple projects */}
-        {projects.length >= 1 && (
+        {visibleProjects.length >= 1 && (
           <Box mb={3}>
             <Typography level='h4'>Project</Typography>
             <Typography level='body-md'>
@@ -826,7 +833,7 @@ const ChoreEdit = () => {
                   Default Project
                 </Box>
               </Option>
-              {projects.map(project => (
+              {visibleProjects.map(project => (
                 <Option key={project.id} value={project.id}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Avatar
