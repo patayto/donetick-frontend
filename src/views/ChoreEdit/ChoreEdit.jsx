@@ -35,7 +35,7 @@ import {
   Typography,
 } from '@mui/joy'
 import moment from 'moment'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import DurationInput from '../../components/common/DurationInput'
 import KeyboardShortcutHint from '../../components/common/KeyboardShortcutHint'
@@ -162,6 +162,34 @@ const ChoreEdit = () => {
   const visibleProjects = projects.filter(
     p => p.status !== 2 || p.id === projectId,
   )
+
+  // Create-mode only: when the project changes, merge that project's labels
+  // (full objects, already preloaded on the `projects` array) into the
+  // current labels. Labels are never removed on project change.
+  const mergeProjectLabels = pid => {
+    const project = projects.find(p => p.id === pid)
+    if (!project?.labelsV2?.length) return
+    setLabelsV2(prev => {
+      const existingIds = new Set((prev || []).map(l => l.id))
+      const merged = [...(prev || [])]
+      project.labelsV2.forEach(l => {
+        if (!existingIds.has(l.id)) merged.push(l)
+      })
+      return merged
+    })
+  }
+
+  const initialProjectLabelsAppliedRef = useRef(false)
+  useEffect(() => {
+    if (choreId) return // create mode only
+    if (initialProjectLabelsAppliedRef.current) return
+    if (!projects || projects.length === 0) return
+    if (projectId && projectId !== 'default') {
+      mergeProjectLabels(projectId)
+    }
+    initialProjectLabelsAppliedRef.current = true
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projects, choreId])
 
   const updateChoreMutation = useUpdateChore()
   const createChoreMutation = useCreateChore()
@@ -799,7 +827,12 @@ const ChoreEdit = () => {
             </Typography>
             <Select
               value={projectId}
-              onChange={(event, newValue) => setProjectId(newValue)}
+              onChange={(event, newValue) => {
+                setProjectId(newValue)
+                if (!choreId && newValue && newValue !== 'default') {
+                  mergeProjectLabels(newValue)
+                }
+              }}
               defaultValue='default'
               sx={{ minWidth: '15rem' }}
             >

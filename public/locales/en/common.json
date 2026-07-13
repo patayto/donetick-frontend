@@ -29,5 +29,23 @@
     "activities": "Activities",
     "points": "Points",
     "settings": "Settings"
+  },
+  "projects": {
+    "detail": {
+      "markComplete": "Mark Project Complete",
+      "completeConfirmTitle": "Complete Project",
+      "completeConfirmMessage": "{{count}} tasks are still open. Complete the project anyway?",
+      "tasksCompleted": "{{completed}} of {{total}} tasks completed",
+      "taskPointsEarned": "{{earned}} / {{total}} task points earned",
+      "bonusPointsOnCompletion": "+{{points}} bonus points on completion",
+      "addTask": "Add Task",
+      "noTasks": "No tasks in this project yet",
+      "archive": "Archive",
+      "unarchive": "Unarchive",
+      "delete": "Delete",
+      "edit": "Edit",
+      "completedOn": "Completed on {{date}}",
+      "allTasksComplete": "All tasks complete — ready to mark this project as done?"
+    }
   }
 }

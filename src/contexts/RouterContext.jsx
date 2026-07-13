@@ -29,6 +29,7 @@ import Landing from '../views/Landing/Landing'
 import PaymentCancelledView from '../views/Payments/PaymentFailView'
 import PaymentSuccessView from '../views/Payments/PaymentSuccessView'
 import PrivacyPolicyView from '../views/PrivacyPolicy/PrivacyPolicyView'
+import ProjectDetailView from '../views/Projects/ProjectDetailView'
 import ProjectView from '../views/Projects/ProjectView'
 import APITokenSettings from '../views/Settings/APITokenSettings'
 import LocalizationSettings from '../views/Settings/LocalizationSettings'
@@ -238,6 +239,10 @@ const Router = createBrowserRouter([
       {
         path: 'projects/',
         element: <ProjectView />,
+      },
+      {
+        path: 'projects/:projectId',
+        element: <ProjectDetailView />,
       },
       {
         path: 'filters/',

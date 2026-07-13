@@ -29,6 +29,7 @@ import DueDatePickerField from './DueDatePickerField'
 import LabelsPickerField from './LabelsPickerField'
 import LearnMoreButton from './LearnMore'
 import NotificationPickerField from './NotificationPickerField'
+import ProjectPickerField from './ProjectPickerField'
 import ScanPanel from './ScanToTask/ScanPanel'
 import { useDocumentScanner } from '../../hooks/useDocumentScanner'
 import { localAIService } from '../../service/LocalAIService'
@@ -54,20 +55,27 @@ const getDefaultNotification = () => {
   return defaultNotification
 }
 
-const TaskInput = ({ onChoreUpdate, isModalOpen, onClose }) => {
+const TaskInput = ({
+  onChoreUpdate,
+  isModalOpen,
+  onClose,
+  defaultProjectId,
+}) => {
   const { ResponsiveModal } = useResponsiveModal()
   const isMobile = useMediaQuery(theme => theme.breakpoints.down('sm'))
   const pickerEmptyDisplay = isMobile ? 'icon' : 'icon-text'
   const { data: userLabels, isLoading: userLabelsLoading } = useLabels()
   const { data: circleMembers, isLoading: isCircleMembersLoading } =
     useCircleMembers()
-  const { isLoading: isProjectsLoading } = useProjects()
+  const { data: projects = [], isLoading: isProjectsLoading } = useProjects()
   const createChoreMutation = useCreateChore()
 
   const { data: userProfile } = useUserProfile()
 
-  // Get initial project from localStorage (current active project)
+  // Get initial project: an explicit defaultProjectId (e.g. opened from a
+  // project's detail page) wins over the localStorage-derived active project.
   const getInitialProject = () => {
+    if (defaultProjectId) return defaultProjectId
     const saved = localStorage.getItem('selectedProject')
     if (saved) {
       try {
@@ -118,6 +126,37 @@ const TaskInput = ({ onChoreUpdate, isModalOpen, onClose }) => {
   useEffect(() => {
     localAIService.isAvailable().then(setLlmAvailable)
   }, [])
+
+  // Hide archived projects from the picker, but keep the currently selected
+  // one visible even if it's archived so switching away doesn't lose it.
+  const visibleProjects = projects.filter(
+    p => p.status !== 2 || p.id === projectId,
+  )
+
+  // Labels inherited from a selected project. Tracked separately (as a ref,
+  // not state) so the NLP parser below can re-union it with whatever it just
+  // parsed instead of clobbering it: parsed labels replace previously-parsed
+  // labels on every keystroke, but prefilled project labels must survive.
+  const prefillLabelIdsRef = useRef(new Set())
+  const initialProjectLabelsAppliedRef = useRef(false)
+
+  const applyProjectLabels = pid => {
+    const project = projects.find(p => p.id === pid)
+    if (!project?.labelsV2?.length) return
+    const newIds = project.labelsV2.map(l => l.id)
+    newIds.forEach(id => prefillLabelIdsRef.current.add(id))
+    setLabelsV2(prev => Array.from(new Set([...(prev || []), ...newIds])))
+  }
+
+  // Seed labels from the default project exactly once, after projects load.
+  useEffect(() => {
+    if (initialProjectLabelsAppliedRef.current) return
+    if (!defaultProjectId || defaultProjectId === 'default') return
+    if (!projects || projects.length === 0) return
+    applyProjectLabels(defaultProjectId)
+    initialProjectLabelsAppliedRef.current = true
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projects, defaultProjectId])
 
   // Priority colors
   const priorityColors = {
@@ -370,11 +409,15 @@ const TaskInput = ({ onChoreUpdate, isModalOpen, onClose }) => {
       if (priority.result) setPriority(parseInt(priority.result, 10))
       if (pointsParsed.result) setPoints(pointsParsed.result)
       if (labels.result) {
-        // parseLabels returns array of label objects, extract their IDs
+        // parseLabels returns array of label objects, extract their IDs.
+        // Union with prefilled project labels so re-parsing text never
+        // drops labels that came from the selected project.
         const labelIds = labels.result
           .filter(label => label.id) // Only labels with IDs (existing labels)
           .map(label => label.id)
-        setLabelsV2(labelIds)
+        setLabelsV2(
+          Array.from(new Set([...prefillLabelIdsRef.current, ...labelIds])),
+        )
       }
 
       if (assigneesResult.isAnyone) {
@@ -634,7 +677,8 @@ const TaskInput = ({ onChoreUpdate, isModalOpen, onClose }) => {
       assignedTo: finalAssignedTo,
       assignStrategy: finalAssignStrategy,
       isRolling: false,
-      labelsV2: labelsV2,
+      // Backend requires [{id}] objects, not raw ids.
+      labelsV2: (labelsV2 || []).map(l => ({ id: l?.id ?? l })),
       priority: priority ? Number(priority) : 0,
       points: points > -1 ? points : null,
       deadlineOffset: deadlineOffset < 0 ? null : deadlineOffset,
@@ -919,6 +963,16 @@ const TaskInput = ({ onChoreUpdate, isModalOpen, onClose }) => {
               onChange={setLabelsV2}
               onClear={() => setLabelsV2([])}
               labels={userLabels || []}
+            />
+            <ProjectPickerField
+              emptyDisplay={pickerEmptyDisplay}
+              value={projectId}
+              onChange={pid => {
+                setProjectId(pid)
+                if (pid && pid !== 'default') applyProjectLabels(pid)
+              }}
+              onClear={() => setProjectId('default')}
+              projects={visibleProjects}
             />
             <AttachmentPickerField
               attachments={attachments}
