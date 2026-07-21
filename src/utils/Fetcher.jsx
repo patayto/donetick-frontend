@@ -603,6 +603,44 @@ const RedeemPoints = (userId, points, circleID) => {
     body: JSON.stringify({ points, userId }),
   })
 }
+
+const GetCircleRewards = circleID => {
+  return Fetch(`/circles/${circleID}/rewards`, {
+    method: 'GET',
+    headers: HEADERS(),
+  }).then(r => r.json())
+}
+
+const CreateCircleReward = (circleID, reward) => {
+  return Fetch(`/circles/${circleID}/rewards`, {
+    method: 'POST',
+    headers: HEADERS(),
+    body: JSON.stringify(reward),
+  }).then(r => r.json())
+}
+
+const UpdateCircleReward = (circleID, rewardId, reward) => {
+  return Fetch(`/circles/${circleID}/rewards/${rewardId}`, {
+    method: 'PUT',
+    headers: HEADERS(),
+    body: JSON.stringify(reward),
+  }).then(r => r.json())
+}
+
+const DeleteCircleReward = (circleID, rewardId) => {
+  return Fetch(`/circles/${circleID}/rewards/${rewardId}`, {
+    method: 'DELETE',
+    headers: HEADERS(),
+  })
+}
+
+const RedeemReward = (circleID, userId, rewardId) => {
+  return Fetch(`/circles/${circleID}/members/rewards/redeem`, {
+    method: 'POST',
+    headers: HEADERS(),
+    body: JSON.stringify({ userId, rewardId }),
+  })
+}
 const RefreshToken = async () => {
   const basedURL = apiManager.getApiURL()
 
@@ -1001,6 +1039,11 @@ export {
   PutNotificationTarget,
   PutWebhookURL,
   RedeemPoints,
+  GetCircleRewards,
+  CreateCircleReward,
+  UpdateCircleReward,
+  DeleteCircleReward,
+  RedeemReward,
   RefreshToken,
   RegenerateBackupCodes,
   RegisterDeviceToken,
@@ -1033,6 +1076,5 @@ export {
   UpdateThingState,
   UpdateTimeSession,
   UpdateUserDetails,
-  VerifyMFA
+  VerifyMFA,
 }
-

@@ -6,62 +6,31 @@ import {
   Card,
   Chip,
   Divider,
-  FormControl,
-  FormLabel,
-  IconButton,
-  Input,
   Stack,
   Typography,
 } from '@mui/joy'
-import { useEffect, useState } from 'react'
+import { useState, useEffect } from 'react'
 
 import { useResponsiveModal } from '../../hooks/useResponsiveModal.js'
 import { resolvePhotoURL } from '../../utils/Helpers.jsx'
 
 function RedeemPointsModal({ config }) {
   const { ResponsiveModal } = useResponsiveModal()
-
-  const [points, setPoints] = useState(0)
-  const predefinedPoints = [1, 5, 10, 25, 50]
+  const [selectedReward, setSelectedReward] = useState(null)
 
   useEffect(() => {
-    setPoints(0)
+    setSelectedReward(null)
   }, [config])
 
-  const handlePointsChange = value => {
-    const numValue = Number(value)
-    if (numValue > config.available) {
-      setPoints(config.available)
-      return
-    }
-    if (numValue < 0) {
-      setPoints(0)
-      return
-    }
-    setPoints(numValue)
-  }
-
-  const addPredefinedPoints = point => {
-    const newPoints = points + point
-    if (newPoints > config.available) {
-      setPoints(config.available)
-      return
-    }
-    setPoints(newPoints)
-  }
-
-  const canRedeem = points > 0 && points <= config.available
+  const available = config?.available || 0
+  const rewards = config?.rewards || []
+  const canRedeem = selectedReward !== null && selectedReward.cost <= available
 
   return (
     <ResponsiveModal open={config?.isOpen} onClose={config?.onClose} size='md'>
-      {/* Header Section */}
       <Stack spacing={2}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <CreditCard
-            sx={{
-              fontSize: '1.5rem',
-            }}
-          />
+          <CreditCard sx={{ fontSize: '1.5rem' }} />
           <Typography level='h4' sx={{ fontWeight: 600 }}>
             Redeem Points
           </Typography>
@@ -70,20 +39,12 @@ function RedeemPointsModal({ config }) {
         <Divider />
 
         {/* User Info Card */}
-        <Card
-          variant='soft'
-          sx={{
-            p: 2,
-          }}
-        >
+        <Card variant='soft' sx={{ p: 2 }}>
           <Stack direction='row' spacing={2} alignItems='center'>
             <Avatar
               size='md'
               src={resolvePhotoURL(config?.user?.image)}
-              sx={{
-                border: '2px solid',
-                borderColor: 'warning.200',
-              }}
+              sx={{ border: '2px solid', borderColor: 'warning.200' }}
             >
               <Person />
             </Avatar>
@@ -98,90 +59,93 @@ function RedeemPointsModal({ config }) {
                 startDecorator={<Toll />}
                 sx={{ mt: 0.5 }}
               >
-                {config?.available || 0} points available
+                {available} points available
               </Chip>
             </Box>
           </Stack>
         </Card>
 
-        {/* Points Input Section */}
-        <FormControl>
-          <FormLabel sx={{ fontWeight: 600, mb: 1 }}>
-            Points to Redeem
-          </FormLabel>
-          <Input
-            type='number'
-            value={points}
-            size='lg'
-            variant='outlined'
-            startDecorator={<Toll />}
-            slotProps={{
-              input: {
-                min: 0,
-                max: config?.available || 0,
-                placeholder: 'Enter points...',
-              },
-            }}
-            onChange={e => handlePointsChange(e.target.value)}
-            sx={{
-              '--Input-decoratorChildHeight': '45px',
-              fontSize: 'lg',
-              fontWeight: 500,
-              '&:focus-within': {
-                borderColor: 'warning.500',
-                boxShadow: '0 0 0 2px rgba(255, 193, 7, 0.2)',
-              },
-            }}
-          />
-          {points > config?.available && (
-            <Typography level='body-xs' sx={{ color: 'danger.500', mt: 0.5 }}>
-              Cannot exceed available points
-            </Typography>
-          )}
-        </FormControl>
-
-        {/* Quick Selection Buttons */}
+        {/* Reward Selection */}
         <Box>
           <Typography level='body-sm' sx={{ fontWeight: 600, mb: 1.5 }}>
-            Quick Add:
+            Select a Reward:
           </Typography>
-          <Stack
-            direction='row'
-            spacing={1}
-            justifyContent='center'
-            flexWrap='wrap'
-            useFlexGap
-          >
-            {predefinedPoints.map(point => (
-              <IconButton
-                key={point}
-                variant='outlined'
-                disabled={points + point > config?.available}
-                onClick={() => addPredefinedPoints(point)}
-                sx={{
-                  borderRadius: '50%',
-                  minWidth: 45,
-                  minHeight: 45,
-                  fontWeight: 600,
-                  fontSize: 'sm',
-                  '&:hover:not(:disabled)': {
-                    transform: 'scale(1.05)',
-                    boxShadow: 'sm',
-                  },
-                  '&:disabled': {
-                    opacity: 0.3,
-                  },
-                  transition: 'all 0.2s ease',
-                }}
-              >
-                +{point}
-              </IconButton>
-            ))}
-          </Stack>
+          {rewards.length === 0 ? (
+            <Typography level='body-sm' sx={{ color: 'text.tertiary' }}>
+              No rewards defined for this circle yet.
+            </Typography>
+          ) : (
+            <Stack spacing={1}>
+              {rewards.map(reward => {
+                const affordable = reward.cost <= available
+                const isSelected = selectedReward?.id === reward.id
+                return (
+                  <Card
+                    key={reward.id}
+                    variant={isSelected ? 'solid' : 'outlined'}
+                    color={isSelected ? 'primary' : 'neutral'}
+                    onClick={() =>
+                      affordable &&
+                      setSelectedReward(isSelected ? null : reward)
+                    }
+                    sx={{
+                      p: 1.5,
+                      cursor: affordable ? 'pointer' : 'not-allowed',
+                      opacity: affordable ? 1 : 0.4,
+                      transition: 'all 0.15s ease',
+                      '&:hover': affordable
+                        ? { boxShadow: 'sm', transform: 'translateY(-1px)' }
+                        : {},
+                    }}
+                  >
+                    <Stack
+                      direction='row'
+                      alignItems='center'
+                      justifyContent='space-between'
+                    >
+                      <Box>
+                        <Typography
+                          level='title-sm'
+                          sx={{
+                            fontWeight: 600,
+                            color: isSelected ? 'common.white' : 'inherit',
+                          }}
+                        >
+                          {reward.name}
+                        </Typography>
+                        {reward.description && (
+                          <Typography
+                            level='body-xs'
+                            sx={{
+                              color: isSelected
+                                ? 'primary.100'
+                                : 'text.secondary',
+                              mt: 0.25,
+                            }}
+                          >
+                            {reward.description}
+                          </Typography>
+                        )}
+                      </Box>
+                      <Chip
+                        size='sm'
+                        variant={isSelected ? 'soft' : 'soft'}
+                        color={affordable ? 'warning' : 'neutral'}
+                        startDecorator={<Toll />}
+                        sx={{ flexShrink: 0 }}
+                      >
+                        {reward.cost}
+                      </Chip>
+                    </Stack>
+                  </Card>
+                )
+              })}
+            </Stack>
+          )}
         </Box>
 
-        {/* Summary Section */}
-        {points > 0 && (
+        {/* Summary */}
+        {selectedReward && (
           <Card
             variant='soft'
             color='primary'
@@ -199,20 +163,20 @@ function RedeemPointsModal({ config }) {
               level='h4'
               sx={{ color: 'primary.600', fontWeight: 700 }}
             >
-              {points} points
+              {selectedReward.name}
             </Typography>
             <Typography
               level='body-xs'
               sx={{ color: 'text.secondary', mt: 0.5 }}
             >
-              Remaining: {(config?.available || 0) - points} points
+              Cost: {selectedReward.cost} pts · Remaining:{' '}
+              {available - selectedReward.cost} pts
             </Typography>
           </Card>
         )}
 
         <Divider />
 
-        {/* Action Buttons */}
         <Stack direction='row' spacing={2}>
           <Button
             size='lg'
@@ -220,11 +184,6 @@ function RedeemPointsModal({ config }) {
             variant='outlined'
             color='neutral'
             fullWidth
-            sx={{
-              '&:hover': {
-                backgroundColor: 'neutral.50',
-              },
-            }}
           >
             Cancel
           </Button>
@@ -232,16 +191,14 @@ function RedeemPointsModal({ config }) {
             size='lg'
             onClick={() =>
               config?.onSave({
-                points: Number(points),
+                rewardId: selectedReward.id,
                 userId: config?.user?.userId,
               })
             }
             disabled={!canRedeem}
             fullWidth
             startDecorator={<CreditCard />}
-            sx={{
-              transition: 'all 0.2s ease',
-            }}
+            sx={{ transition: 'all 0.2s ease' }}
           >
             Redeem
           </Button>

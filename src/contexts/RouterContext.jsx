@@ -44,6 +44,7 @@ import ThingsView from '../views/Things/ThingsView'
 import TimerDetails from '../views/Timer/TimerDetails'
 import UserActivities from '../views/User/UserActivities'
 import UserPoints from '../views/User/UserPoints'
+import RewardsPage from '../views/Rewards/RewardsPage'
 const getMainRoute = () => {
   if (
     // if domain is www.donetick.com or donetick.com  then show landing page:
@@ -169,6 +170,10 @@ const Router = createBrowserRouter([
       {
         path: '/points',
         element: <UserPoints />,
+      },
+      {
+        path: '/rewards',
+        element: <RewardsPage />,
       },
       {
         path: '/login',

@@ -43,8 +43,8 @@ import { useEffect, useState } from 'react'
 import LoadingComponent from '../components/Loading.jsx'
 
 import { useChoresHistory } from '../../queries/ChoreQueries.jsx'
-import { useCircleMembers, useUserProfile } from '../../queries/UserQueries.jsx'
-import { RedeemPoints } from '../../utils/Fetcher.jsx'
+import { useCircleMembers, useUserProfile, useCircleRewards } from '../../queries/UserQueries.jsx'
+import { RedeemReward } from '../../utils/Fetcher.jsx'
 import { resolvePhotoURL } from '../../utils/Helpers.jsx'
 import RedeemPointsModal from '../Modals/RedeemPointsModal'
 const UserPoints = () => {
@@ -65,6 +65,7 @@ const UserPoints = () => {
   } = useChoresHistory(7, true)
 
   const { data: userProfile } = useUserProfile()
+  const { data: circleRewardsData } = useCircleRewards(userProfile?.circleID)
   const [selectedUser, setSelectedUser] = useState(userProfile?.id)
   const [circleUsers, setCircleUsers] = useState([])
   const [selectedHistory, setSelectedHistory] = useState([])
@@ -947,8 +948,9 @@ const UserPoints = () => {
             isOpen: isRedeemModalOpen,
             available: availablePoints,
             user: user,
-            onSave: ({ userId, points }) => {
-              RedeemPoints(userId, points, userProfile.circleID)
+            rewards: circleRewardsData?.res || [],
+            onSave: ({ rewardId, userId }) => {
+              RedeemReward(userProfile.circleID, userId, rewardId)
                 .then(() => {
                   setIsRedeemModalOpen(false)
                   handleCircleMembersRefetch()
